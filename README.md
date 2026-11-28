@@ -1,6 +1,6 @@
 # 随机定时任务（astrbot_plugin_random_scheduler）
 
-[![Tests](https://github.com/USERNAME/astrbot_plugin_random_scheduler/actions/workflows/tests.yml/badge.svg)](https://github.com/USERNAME/astrbot_plugin_random_scheduler/actions/workflows/tests.yml)
+[![Tests](https://github.com/sanxiusn/astrbot_plugin_random_scheduler/actions/workflows/tests.yml/badge.svg)](https://github.com/sanxiusn/astrbot_plugin_random_scheduler/actions/workflows/tests.yml)
 [![AstrBot](https://img.shields.io/badge/AstrBot-%3E%3D4.5.7-blue)](https://github.com/AstrBotDevs/AstrBot)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.1.0-orange)](CHANGELOG.md)
@@ -100,7 +100,7 @@ AstrBot 自带的 cron 是确定性的。但很多「像人一样」的行为不
 在 AstrBot WebUI → 插件 → 安装插件，填入本仓库地址：
 
 ```
-https://github.com/USERNAME/astrbot_plugin_random_scheduler
+https://github.com/sanxiusn/astrbot_plugin_random_scheduler
 ```
 
 ### 方式二：手动
