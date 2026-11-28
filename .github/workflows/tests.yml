@@ -61,12 +61,18 @@ jobs:
           pip install pyyaml
           pip install astrbot
 
+      # 这一步失败就说明 AstrBot 没装上，后面所有测试都会跟着报错。
+      # 同时把页面常量打出来，以后谁改了这个 API 一眼就能看见。
       - name: Verify AstrBot is importable
         run: |
           python - <<'PY'
           import astrbot, pathlib
           print("AstrBot version:", astrbot.__version__)
           print("package path  :", pathlib.Path(astrbot.__file__).resolve().parent)
+          from astrbot.dashboard.services import plugin_page_service as pps
+          print("PLUGIN_PAGE_ROOT_DIR_NAMES:", getattr(pps, "PLUGIN_PAGE_ROOT_DIR_NAMES", "<absent>"))
+          print("PLUGIN_PAGE_ROOT_DIR_NAME :", getattr(pps, "PLUGIN_PAGE_ROOT_DIR_NAME", "<absent>"))
+          print("PLUGIN_PAGE_ENTRY_FILE_NAME:", getattr(pps, "PLUGIN_PAGE_ENTRY_FILE_NAME", "<absent>"))
           PY
 
       # 测试脚本会自己推断 AstrBot 位置（源码部署 / pip 安装都支持），
