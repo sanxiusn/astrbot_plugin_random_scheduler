@@ -31,6 +31,7 @@ from astrbot.api.platform import (
 )
 from astrbot.core.message.components import Plain
 from astrbot.core.platform.message_session import MessageSession
+
 from . import core
 
 try:  # 4.x 都有；缺了就用不到工具/人格，但不影响跑

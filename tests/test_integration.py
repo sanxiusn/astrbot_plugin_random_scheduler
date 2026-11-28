@@ -401,7 +401,12 @@ async def run_cmd(plugin, event) -> str:
 
 def make_event(text: str):
     from astrbot.api.event import AstrMessageEvent, MessageChain
-    from astrbot.api.platform import AstrBotMessage, MessageMember, MessageType, PlatformMetadata
+    from astrbot.api.platform import (
+        AstrBotMessage,
+        MessageMember,
+        MessageType,
+        PlatformMetadata,
+    )
     from astrbot.core.message.components import Plain
 
     umo_platform = "aiocqhttp"

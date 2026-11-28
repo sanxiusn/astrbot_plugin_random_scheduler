@@ -19,7 +19,8 @@ sys.path.insert(0, str(HERE))
 from _plugin_path import isolate_astrbot_root  # noqa: E402
 
 isolate_astrbot_root()  # 别让 AstrBot 往仓库里写 data/
-from _plugin_path import PLUGIN_DIR as PKG, require_astrbot_app  # noqa: E402
+from _plugin_path import PLUGIN_DIR as PKG  # noqa: E402
+from _plugin_path import require_astrbot_app  # noqa: E402
 
 ASTRBOT_APP = (
     Path(sys.argv[1]).resolve()

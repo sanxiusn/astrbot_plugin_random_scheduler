@@ -38,6 +38,7 @@ from _plugin_path import isolate_astrbot_root, require_astrbot_app  # noqa: E402
 
 isolate_astrbot_root()  # 别让 AstrBot 往仓库里写 data/
 from _plugin_path import PLUGIN_DIR as PKG  # noqa: E402
+
 PKG_NAME = "astrbot_plugin_random_scheduler"
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
