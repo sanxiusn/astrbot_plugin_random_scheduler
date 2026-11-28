@@ -1,0 +1,317 @@
+{
+  "_panel_hint": {
+    "description": "提示：想用可视化面板管理任务？",
+    "type": "string",
+    "default": "",
+    "invisible": true,
+    "hint": "本页是静态配置（适合随插件一起分发的固定任务）。日常增删改建议用可视化面板：AstrBot WebUI → 插件 → 随机定时任务 → 任务面板。面板里创建的任务保存在插件数据目录，与本页配置合并显示。"
+  },
+  "tasks": {
+    "type": "template_list",
+    "description": "定时任务列表",
+    "hint": "这里配置的任务是静态任务（重启后依然按配置执行）。也可以用 /rt add 在聊天里动态创建，动态任务保存在插件数据目录，二者会合并显示。",
+    "templates": {
+      "interval_random": {
+        "name": "间隔随机任务",
+        "hint": "每轮执行后，在最短/最长间隔之间随机取下一次时间",
+        "display_item": "name",
+        "items": {
+          "name": {
+            "description": "任务名称",
+            "type": "string",
+            "default": "随机问候"
+          },
+          "enabled": {
+            "description": "启用",
+            "type": "bool",
+            "default": true
+          },
+          "umo": {
+            "description": "目标会话",
+            "type": "string",
+            "default": "",
+            "hint": "platform_id:message_type:session_id 形式。留空则使用下方「默认会话」。",
+            "_special": "umo"
+          },
+          "prompt_variants": {
+            "description": "随机提示词池",
+            "type": "text",
+            "default": "",
+            "hint": "每行一条，每次触发随机抽一条。可用占位符 {time} {date} {datetime} {weekday} {task_name}。留空则使用下面的固定提示词。"
+          },
+          "prompt": {
+            "description": "固定提示词",
+            "type": "text",
+            "default": "",
+            "hint": "随机提示词池为空时使用这一条。"
+          },
+          "interval_min_minutes": {
+            "description": "最短间隔（分钟）",
+            "type": "int",
+            "default": 30,
+            "slider": {"min": 1, "max": 1440, "step": 1}
+          },
+          "interval_max_minutes": {
+            "description": "最长间隔（分钟）",
+            "type": "int",
+            "default": 90,
+            "slider": {"min": 1, "max": 1440, "step": 1}
+          },
+          "active_windows": {
+            "description": "每日允许时段",
+            "type": "string",
+            "default": "",
+            "hint": "如 08:00-12:00,14:00-23:30；支持跨午夜 22:00-02:00；留空=全天。"
+          },
+          "days_of_week": {
+            "description": "星期过滤",
+            "type": "string",
+            "default": "",
+            "hint": "如 1-5（周一到周五）、6,7（周末）、周一,周三；留空=每天。"
+          },
+          "start_at": {
+            "description": "开始时间",
+            "type": "string",
+            "default": "",
+            "hint": "如 2026-12-01 或 12-01 08:00 或 08:30；留空=立即生效。"
+          },
+          "end_at": {
+            "description": "结束时间",
+            "type": "string",
+            "default": "",
+            "hint": "到这个时间点之后不再触发；只写日期则算到当天 23:59:59。留空=永久。"
+          },
+          "max_runs": {
+            "description": "执行次数上限",
+            "type": "int",
+            "default": 0,
+            "hint": "0 表示不限次数。"
+          },
+          "min_gap_minutes": {
+            "description": "两次执行最小间隔（分钟）",
+            "type": "int",
+            "default": 5,
+            "hint": "用于避免两次执行挨得太近；daily 模式下是同日各时刻之间的最小间隔。"
+          },
+          "prefix": {
+            "description": "消息前缀",
+            "type": "string",
+            "default": ""
+          },
+          "send_message": {
+            "description": "主动发送执行结果",
+            "type": "bool",
+            "default": true,
+            "hint": "关闭后智能体仍会执行，但不会把结果推到会话里（适合只让它偷偷干活的场景）。"
+          },
+          "use_agent_loop": {
+            "description": "使用主智能体（带工具/人格/记忆）",
+            "type": "bool",
+            "default": true,
+            "hint": "开启后和内置 cron 的主动任务一致，可以调用工具、技能；关闭则只做单次文本生成，更省 token。"
+          },
+          "provider_id": {
+            "description": "指定模型提供商",
+            "type": "string",
+            "default": "",
+            "hint": "留空则使用目标会话当前使用的模型。",
+            "_special": "select_provider"
+          },
+          "persona_id": {
+            "description": "指定人格",
+            "type": "string",
+            "default": "",
+            "hint": "留空则使用会话默认人格（仅非主智能体模式需要手动指定）。",
+            "_special": "select_persona"
+          },
+          "system_prompt": {
+            "description": "额外系统提示词",
+            "type": "text",
+            "default": ""
+          }
+        }
+      },
+      "daily_random": {
+        "name": "每日随机次数任务",
+        "hint": "每天在允许时段内随机撒 N 个时刻",
+        "display_item": "name",
+        "items": {
+          "name": {
+            "description": "任务名称",
+            "type": "string",
+            "default": "每日随机提醒"
+          },
+          "enabled": {
+            "description": "启用",
+            "type": "bool",
+            "default": true
+          },
+          "umo": {
+            "description": "目标会话",
+            "type": "string",
+            "default": "",
+            "_special": "umo"
+          },
+          "prompt_variants": {
+            "description": "随机提示词池",
+            "type": "text",
+            "default": "",
+            "hint": "每行一条。"
+          },
+          "prompt": {
+            "description": "固定提示词",
+            "type": "text",
+            "default": ""
+          },
+          "times_per_day": {
+            "description": "每天执行次数",
+            "type": "int",
+            "default": 3,
+            "slider": {"min": 1, "max": 48, "step": 1}
+          },
+          "min_gap_minutes": {
+            "description": "同日各次最小间隔（分钟）",
+            "type": "int",
+            "default": 60,
+            "slider": {"min": 0, "max": 720, "step": 5}
+          },
+          "active_windows": {
+            "description": "每日允许时段",
+            "type": "string",
+            "default": "09:00-23:00"
+          },
+          "days_of_week": {
+            "description": "星期过滤",
+            "type": "string",
+            "default": ""
+          },
+          "start_at": {
+            "description": "开始时间",
+            "type": "string",
+            "default": ""
+          },
+          "end_at": {
+            "description": "结束时间",
+            "type": "string",
+            "default": ""
+          },
+          "max_runs": {
+            "description": "执行次数上限",
+            "type": "int",
+            "default": 0
+          },
+          "prefix": {
+            "description": "消息前缀",
+            "type": "string",
+            "default": ""
+          },
+          "send_message": {
+            "description": "主动发送执行结果",
+            "type": "bool",
+            "default": true
+          },
+          "use_agent_loop": {
+            "description": "使用主智能体（带工具/人格/记忆）",
+            "type": "bool",
+            "default": true
+          },
+          "provider_id": {
+            "description": "指定模型提供商",
+            "type": "string",
+            "default": "",
+            "_special": "select_provider"
+          },
+          "persona_id": {
+            "description": "指定人格",
+            "type": "string",
+            "default": "",
+            "_special": "select_persona"
+          },
+          "system_prompt": {
+            "description": "额外系统提示词",
+            "type": "text",
+            "default": ""
+          }
+        }
+      }
+    }
+  },
+  "default_umo": {
+    "description": "默认目标会话",
+    "type": "string",
+    "default": "",
+    "hint": "任务没有单独指定会话时用这个。format: platform_id:message_type:session_id",
+    "_special": "umo"
+  },
+  "timezone": {
+    "description": "时区",
+    "type": "string",
+    "default": "",
+    "hint": "IANA 名称，如 Asia/Shanghai。留空则跟随 AstrBot 全局时区。"
+  },
+  "default_mode": {
+    "description": "新建任务的默认模式",
+    "type": "string",
+    "default": "interval",
+    "options": ["interval", "daily"],
+    "labels": ["间隔随机（interval）", "每日次数随机（daily）"],
+    "subtitles": ["每轮在最短/最长间隔间随机", "每天在时段内随机撒 N 个时刻"]
+  },
+  "default_interval_min_minutes": {
+    "description": "默认最短间隔（分钟）",
+    "type": "int",
+    "default": 30,
+    "slider": {"min": 1, "max": 1440, "step": 1}
+  },
+  "default_interval_max_minutes": {
+    "description": "默认最长间隔（分钟）",
+    "type": "int",
+    "default": 90,
+    "slider": {"min": 1, "max": 1440, "step": 1}
+  },
+  "default_times_per_day": {
+    "description": "默认每日次数（daily 模式）",
+    "type": "int",
+    "default": 2,
+    "slider": {"min": 1, "max": 48, "step": 1}
+  },
+  "default_min_gap_minutes": {
+    "description": "默认最小间隔（分钟）",
+    "type": "int",
+    "default": 30,
+    "slider": {"min": 0, "max": 720, "step": 5}
+  },
+  "default_active_windows": {
+    "description": "默认每日允许时段",
+    "type": "string",
+    "default": ""
+  },
+  "default_days_of_week": {
+    "description": "默认星期过滤",
+    "type": "string",
+    "default": ""
+  },
+  "default_send_message": {
+    "description": "默认主动发送结果",
+    "type": "bool",
+    "default": true
+  },
+  "default_use_agent_loop": {
+    "description": "默认使用主智能体",
+    "type": "bool",
+    "default": false,
+    "hint": "开启后每次触发都走完整主智能体（可调工具），token 消耗更高。"
+  },
+  "provider_id": {
+    "description": "默认模型提供商",
+    "type": "string",
+    "default": "",
+    "hint": "任务未指定时使用；留空则跟随会话当前模型。",
+    "_special": "select_provider"
+  },
+  "system_prompt": {
+    "description": "默认额外系统提示词",
+    "type": "text",
+    "default": ""
+  }
+}

@@ -1,0 +1,123 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml ruff
+
+      # 算法层不依赖 AstrBot，可以单独跑
+      - name: Run scheduler algorithm tests
+        run: python tests/selftest.py
+
+      # 需要 AstrBot 源码的测试：装了 AstrBot 才会执行，没装就自动跳过（退出码 2）
+      - name: Install AstrBot for integration tests
+        run: |
+          pip install astrbot || echo "AstrBot 安装失败，集成测试将跳过"
+        continue-on-error: true
+
+      - name: Locate AstrBot package path
+        id: astrbot
+        run: |
+          python - <<'PY'
+          import os, pathlib, sys
+          try:
+              import astrbot
+          except ImportError:
+              print("skip=true")
+              sys.exit(0)
+          # astrbot/__init__.py 所在目录的父目录就是 "app" 根
+          app = pathlib.Path(astrbot.__file__).resolve().parent.parent
+          print(f"path={app}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"path={app}\n")
+          PY
+
+      - name: Run package / registration / page / dashboard / integration tests
+        if: steps.astrbot.outputs.skip != 'true'
+        env:
+          ASTRBOT_APP: ${{ steps.astrbot.outputs.path }}
+        run: |
+          python tests/test_package.py        "$ASTRBOT_APP"
+          python tests/test_registration.py   "$ASTRBOT_APP"
+          python tests/test_page_discovery.py "$ASTRBOT_APP"
+          python tests/test_dashboard.py      "$ASTRBOT_APP"
+          python tests/test_integration.py    "$ASTRBOT_APP"
+
+      - name: Lint
+        run: ruff check --select E,F,W,I --ignore E501 .
+        continue-on-error: true
+
+      # 防止有人（包括未来的你）不小心提交了 data/ 或密钥
+      - name: Safety check (no secrets / runtime data committed)
+        run: python tests/check_before_commit.py
+
+  metadata-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate plugin metadata
+        run: |
+          pip install pyyaml
+          python - <<'PY'
+          import json, pathlib, sys, yaml
+
+          root = pathlib.Path(".")
+          meta = yaml.safe_load((root / "metadata.yaml").read_text(encoding="utf-8"))
+
+          errors = []
+          for field in ("name", "desc", "version", "author"):
+              if not meta.get(field):
+                  errors.append(f"metadata.yaml 缺少必填字段：{field}")
+
+          name = str(meta.get("name") or "")
+          if not name.isidentifier():
+              errors.append(f"name {name!r} 必须是合法 Python 标识符（AstrBot 用它当模块名）")
+          if name != root.resolve().name:
+              errors.append(
+                  f"name {name!r} 与仓库目录名 {root.resolve().name!r} 不一致，"
+                  "从 GitHub 安装时会出问题"
+              )
+          if not (root / "_conf_schema.json").is_file():
+              errors.append("缺少 _conf_schema.json")
+
+          schema = json.loads((root / "_conf_schema.json").read_text(encoding="utf-8"))
+          allowed = {"string","text","int","float","bool","object","list","dict","template_list","file"}
+          for key, value in schema.items():
+              if not isinstance(value, dict):
+                  errors.append(f"schema[{key}] 不是对象")
+                  continue
+              if value.get("type") not in allowed:
+                  errors.append(f"schema[{key}] 类型非法：{value.get('type')}")
+
+          if errors:
+              print("校验失败：")
+              for e in errors:
+                  print(" -", e)
+              sys.exit(1)
+          print(f"metadata 校验通过：{name} v{meta['version']}")
+          PY

@@ -1,0 +1,17 @@
+{
+  "metadata": {
+    "display_name": "Random Scheduler"
+  },
+  "pages": {
+    "scheduler": {
+      "title": "Task Panel",
+      "description": "View, edit and create randomized scheduled tasks"
+    }
+  },
+  "views": {
+    "scheduler": {
+      "title": "Task Panel",
+      "description": "View, edit and create randomized scheduled tasks"
+    }
+  }
+}

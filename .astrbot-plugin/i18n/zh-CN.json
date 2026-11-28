@@ -1,0 +1,17 @@
+{
+  "metadata": {
+    "display_name": "随机定时任务"
+  },
+  "pages": {
+    "scheduler": {
+      "title": "任务面板",
+      "description": "可视化查看、编辑、创建随机时间定时任务"
+    }
+  },
+  "views": {
+    "scheduler": {
+      "title": "任务面板",
+      "description": "可视化查看、编辑、创建随机时间定时任务"
+    }
+  }
+}

@@ -1,0 +1,82 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# 虚拟环境
+.venv/
+venv/
+env/
+ENV/
+
+# 测试与覆盖率
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# ★ 插件运行时数据（绝不能提交）
+# 里面有会话 ID（等于你的 QQ 号/群号）、提示词、执行历史
+data/
+plugin_data/
+random_tasks.json
+*.broken.*.json
+*.tmp
+
+# ★ 测试产生的临时沙箱（test_deploy.py 的兜底目录）
+.test_sandbox/
+astrbot_test_root_*/
+astrbot_deploy_sandbox_*/
+
+# ★ 密钥与凭据
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+id_ecdsa*
+.ssh/
+
+# ★ 日志（可能含会话内容）
+*.log
+logs/
+*.log.*
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 本地实验文件
+scratch/
+*.local.py

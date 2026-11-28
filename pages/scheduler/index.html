@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>随机定时任务</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="logo">🎲</span>
+          <div>
+            <h1>随机定时任务</h1>
+            <p class="sub" id="server-info">加载中…</p>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn ghost" id="btn-refresh" title="重新加载任务列表">刷新</button>
+          <button class="btn primary" id="btn-new">＋ 新建任务</button>
+        </div>
+      </header>
+
+      <section class="stats" id="stats"></section>
+
+      <div class="layout">
+        <aside class="list" id="task-list">
+          <div class="loading">正在加载任务…</div>
+        </aside>
+        <main class="detail" id="detail">
+          <div class="empty">
+            <p>从左侧选择一个任务查看详情</p>
+            <p class="muted">或点击右上角「新建任务」创建一条随机时间计划</p>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- 编辑弹层 -->
+    <div class="modal" id="modal" hidden>
+      <div class="modal-card">
+        <header class="modal-head">
+          <h2 id="modal-title">新建任务</h2>
+          <button class="icon-btn" id="modal-close" title="关闭">✕</button>
+        </header>
+
+        <div class="modal-body">
+          <div class="grid-2">
+            <label class="field">
+              <span>任务名称 <em>*</em></span>
+              <input id="f-name" maxlength="60" placeholder="例如：早安播报" />
+            </label>
+            <label class="field">
+              <span>目标会话 <em>*</em></span>
+              <input id="f-umo" placeholder="aiocqhttp:FriendMessage:123456" />
+              <small class="hint" id="umo-hint"></small>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>固定提示词</span>
+            <textarea id="f-prompt" rows="3" placeholder="到点后要智能体做什么，例如：现在是 {time}，说句早安"></textarea>
+            <small class="hint">占位符：{time} {date} {datetime} {weekday} {task_name}</small>
+          </label>
+
+          <label class="field">
+            <span>随机提示词池</span>
+            <textarea id="f-variants" rows="3" placeholder="每行一条，每次触发随机抽一条。留空则只用上面的固定提示词"></textarea>
+          </label>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>模式</span>
+              <select id="f-mode">
+                <option value="interval">间隔随机</option>
+                <option value="daily">每日次数随机</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>执行方式</span>
+              <select id="f-agent">
+                <option value="0">单次生成（省 token）</option>
+                <option value="1">主智能体（带工具/人格/记忆）</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="grid-2" data-mode="interval">
+            <label class="field">
+              <span>最短间隔（分钟）</span>
+              <input id="f-min" type="number" min="1" max="10080" step="1" value="30" />
+            </label>
+            <label class="field">
+              <span>最长间隔（分钟）</span>
+              <input id="f-max" type="number" min="1" max="10080" step="1" value="90" />
+            </label>
+          </div>
+
+          <div class="grid-2" data-mode="daily" hidden>
+            <label class="field">
+              <span>每天次数</span>
+              <input id="f-times" type="number" min="1" max="144" step="1" value="3" />
+            </label>
+            <label class="field">
+              <span>同日最小间隔（分钟）</span>
+              <input id="f-gap" type="number" min="0" max="10080" step="5" value="60" />
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>每日允许时段</span>
+              <input id="f-win" placeholder="08:00-12:00,14:00-23:30，留空=全天" />
+              <small class="hint">支持跨午夜，例如 22:00-02:00</small>
+            </label>
+            <label class="field">
+              <span>星期过滤</span>
+              <input id="f-days" placeholder="1-5 或 6,7，留空=每天" />
+              <small class="hint">1=周一 … 7=周日</small>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>开始时间</span>
+              <input id="f-start" placeholder="2026-12-01 或 12-01 08:00，留空=立即" />
+            </label>
+            <label class="field">
+              <span>结束时间</span>
+              <input id="f-end" placeholder="2027-01-01，留空=永久" />
+            </label>
+          </div>
+
+          <div class="grid-3">
+            <label class="field">
+              <span>执行次数上限</span>
+              <input id="f-runs" type="number" min="0" step="1" value="0" />
+              <small class="hint">0 = 不限</small>
+            </label>
+            <label class="field">
+              <span>消息前缀</span>
+              <input id="f-prefix" placeholder="可选，例如【提醒】" />
+            </label>
+            <label class="field">
+              <span>启用</span>
+              <select id="f-enabled">
+                <option value="1">启用</option>
+                <option value="0">停用</option>
+              </select>
+            </label>
+          </div>
+
+          <details class="advanced">
+            <summary>高级选项</summary>
+            <div class="grid-2">
+              <label class="field">
+                <span>指定模型</span>
+                <select id="f-provider"></select>
+              </label>
+              <label class="field">
+                <span>指定人格</span>
+                <select id="f-persona"></select>
+              </label>
+            </div>
+            <label class="field">
+              <span>额外系统提示词</span>
+              <textarea id="f-sys" rows="2" placeholder="可选"></textarea>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="f-send" checked />
+              <span>把执行结果推送到会话</span>
+            </label>
+          </details>
+
+          <section class="preview">
+            <div class="preview-head">
+              <strong>试算</strong>
+              <button class="btn ghost small" id="btn-preview">按当前参数算一下</button>
+            </div>
+            <div class="preview-body" id="preview-body">
+              <span class="muted">点「按当前参数算一下」，看看它接下来会落在什么时候</span>
+            </div>
+          </section>
+
+          <div class="error" id="modal-error" hidden></div>
+        </div>
+
+        <footer class="modal-foot">
+          <button class="btn ghost" id="modal-cancel">取消</button>
+          <button class="btn primary" id="modal-save">保存</button>
+        </footer>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
