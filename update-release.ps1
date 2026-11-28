@@ -16,6 +16,18 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Windows PowerShell 5.1 的默认控制台编码不是 UTF-8，
+# python 子进程输出中文会变成乱码（"检查目录" 变成 "���Ŀ¼"）。
+# 这里统一成 UTF-8，并且带上 BOM 保存本文件，5.1 才读得对。
+try {
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    $OutputEncoding = [System.Text.Encoding]::UTF8
+    $env:PYTHONIOENCODING = "utf-8"
+}
+catch {
+    # 个别宿主不允许改控制台编码，忽略即可，不影响功能
+}
+
 # ---------- 1. 找到 git ----------
 function Find-Git {
     $cmd = Get-Command git -ErrorAction SilentlyContinue
@@ -90,7 +102,12 @@ if ($removed -eq 0) {
 
 # ---------- 5. 看改动 ----------
 Write-Host "`n[3/5] 当前改动" -ForegroundColor Cyan
-$status = & $Git status --short
+# 必须用 --untracked-files=all：
+#   默认模式下 git 会把整个未跟踪目录折叠成 "newdir/"，不列里面文件。
+#   那样一来 newdir/.env 或 newdir/random_tasks.json 就查不出来，
+#   下面的敏感文件正则会被绕过。
+# core.quotepath=false 是为了中文文件名正常显示，而不是 "\344\270\255" 这种转义。
+$status = & $Git -c core.quotepath=false status --short --untracked-files=all
 if (-not $status) {
     Write-Host "  没有任何改动，无需提交。" -ForegroundColor Green
     return
@@ -125,7 +142,15 @@ if ($LASTEXITCODE -ne 0) {
 
 # ---------- 7. 推送 ----------
 Write-Host "`n[5/5] 推送到 GitHub" -ForegroundColor Cyan
-& $Git push
+
+# 明确写 origin <分支名>，不用裸 git push。
+# 裸 push 依赖 upstream 配置，换个分支或没设过 upstream 就会失败或推错地方。
+$Branch = (& $Git rev-parse --abbrev-ref HEAD).Trim()
+if ($Branch -eq "HEAD") {
+    throw "当前处于分离 HEAD 状态，不在任何分支上，无法推送。请先 git switch main。"
+}
+Write-Host "  分支: $Branch -> origin" -ForegroundColor DarkGray
+& $Git push origin $Branch
 if ($LASTEXITCODE -ne 0) {
     throw "推送失败。如果是认证问题，请先在 Git 凭据管理器里登录 GitHub。"
 }
