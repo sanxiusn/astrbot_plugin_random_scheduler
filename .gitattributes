@@ -1,0 +1,29 @@
+# 统一换行符处理，避免 Windows 上反复出现 CRLF/LF 警告
+#
+# 背景：Windows 的 git 默认 core.autocrlf=true，检出时把 LF 转成 CRLF。
+# 如果不声明，PowerShell 脚本每次都会被警告「LF will be replaced by CRLF」，
+# 而且不同人 clone 下来内容不一致。
+
+# 默认：由 git 自动判断，文本文件存 LF
+* text=auto
+
+# 源码与文档：一律 LF
+*.py       text eol=lf
+*.js       text eol=lf
+*.css      text eol=lf
+*.html     text eol=lf
+*.json     text eol=lf
+*.yaml     text eol=lf
+*.yml      text eol=lf
+*.md       text eol=lf
+*.txt      text eol=lf
+*.ps1      text eol=crlf
+
+# 二进制：不要做任何换行转换
+*.png      binary
+*.jpg      binary
+*.jpeg     binary
+*.gif      binary
+*.ico      binary
+*.zip      binary
+*.pyc      binary
