@@ -80,3 +80,58 @@ def find_plugin_dir(start: Path | None = None) -> Path:
 
 PLUGIN_DIR = find_plugin_dir()
 """插件包目录的绝对路径。"""
+
+
+def find_astrbot_app(start: Path | None = None) -> Path | None:
+    """定位 AstrBot 的导入根目录，兼容三种环境。
+
+    1. 源码部署：``<app>/astrbot/__init__.py`` —— 返回 ``<app>``
+    2. pip 安装：``site-packages/astrbot/__init__.py`` —— 返回 ``site-packages``
+    3. 本地自定义路径：环境变量 ``ASTRBOT_APP``
+
+    Returns:
+        可用于 ``sys.path.insert`` 的目录；找不到返回 None。
+
+    Note:
+        各个测试只需要「能 import astrbot」即可，不关心它是怎么装的。
+        之前 CI 里写死源码路径，pip 安装环境下会误判成「没有 AstrBot」而跳过所有
+        集成测试——那样 CI 绿是假的，什么都没验。
+    """
+    env = os.environ.get("ASTRBOT_APP", "").strip()
+    if env:
+        candidate = Path(env).expanduser()
+        if (candidate / "astrbot").is_dir():
+            return candidate.resolve()
+
+    if start is None:
+        start = Path(__file__).resolve().parent
+    here = Path(start).resolve()
+    for parent in [here, *here.parents]:
+        if (parent / "astrbot" / "__init__.py").is_file():
+            return parent
+
+    # 最后依赖已安装的包自己报告位置
+    try:
+        import importlib.util
+
+        spec = importlib.util.find_spec("astrbot")
+        if spec and spec.origin:
+            pkg_parent = Path(spec.origin).resolve().parent.parent
+            if (pkg_parent / "astrbot").is_dir():
+                return pkg_parent
+    except Exception:
+        pass
+    return None
+
+
+def require_astrbot_app() -> Path:
+    """要 AstrBot 的测试统一用它；找不到就明确跳过（退出码 2）。"""
+    app = find_astrbot_app()
+    if app is None:
+        print(
+            "[skip] 找不到 AstrBot。\n"
+            "       源码部署：设置 ASTRBOT_APP 指向 backend/app\n"
+            "       pip 安装：pip install astrbot"
+        )
+        raise SystemExit(2)
+    return app

@@ -7,7 +7,11 @@ on:
   workflow_dispatch:
 
 jobs:
-  lint-and-test:
+  # ---------------------------------------------------------------- 纯算法测试
+  # 不依赖 AstrBot，任何 Python 版本都能跑，跑得也快。
+  # 这是最基本的底线：算法坏了这里必红。
+  algorithm:
+    name: algorithm (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -25,55 +29,87 @@ jobs:
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pyyaml ruff
+          pip install pyyaml
 
-      # 算法层不依赖 AstrBot，可以单独跑
-      - name: Run scheduler algorithm tests
+      # selftest.py 只 import core.py（纯标准库），不碰 astrbot
+      - name: Scheduler algorithm tests
         run: python tests/selftest.py
 
-      # 需要 AstrBot 源码的测试：装了 AstrBot 才会执行，没装就自动跳过（退出码 2）
-      - name: Install AstrBot for integration tests
-        run: |
-          pip install astrbot || echo "AstrBot 安装失败，集成测试将跳过"
-        continue-on-error: true
-
-      - name: Locate AstrBot package path
-        id: astrbot
-        run: |
-          python - <<'PY'
-          import os, pathlib, sys
-          try:
-              import astrbot
-          except ImportError:
-              print("skip=true")
-              sys.exit(0)
-          # astrbot/__init__.py 所在目录的父目录就是 "app" 根
-          app = pathlib.Path(astrbot.__file__).resolve().parent.parent
-          print(f"path={app}")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"path={app}\n")
-          PY
-
-      - name: Run package / registration / page / dashboard / integration tests
-        if: steps.astrbot.outputs.skip != 'true'
-        env:
-          ASTRBOT_APP: ${{ steps.astrbot.outputs.path }}
-        run: |
-          python tests/test_package.py        "$ASTRBOT_APP"
-          python tests/test_registration.py   "$ASTRBOT_APP"
-          python tests/test_page_discovery.py "$ASTRBOT_APP"
-          python tests/test_dashboard.py      "$ASTRBOT_APP"
-          python tests/test_integration.py    "$ASTRBOT_APP"
-
-      - name: Lint
-        run: ruff check --select E,F,W,I --ignore E501 .
-        continue-on-error: true
-
-      # 防止有人（包括未来的你）不小心提交了 data/ 或密钥
       - name: Safety check (no secrets / runtime data committed)
         run: python tests/check_before_commit.py
 
+  # ---------------------------------------------------------------- AstrBot 集成
+  # AstrBot 在 PyPI 上的 astrbot 包要求 Python >= 3.12，
+  # 所以这个 job 只能用 3.12。用 3.10 会 pip 装不上，
+  # 之前 CI 红叉就是这个原因。
+  integration:
+    name: integration (py3.12)
+    runs-on: ubuntu-latest
+    needs: algorithm
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml
+          pip install astrbot
+
+      - name: Verify AstrBot is importable
+        run: |
+          python - <<'PY'
+          import astrbot, pathlib
+          print("AstrBot version:", astrbot.__version__)
+          print("package path  :", pathlib.Path(astrbot.__file__).resolve().parent)
+          PY
+
+      # 测试脚本会自己推断 AstrBot 位置（源码部署 / pip 安装都支持），
+      # 所以这里不需要传路径参数。
+      - name: Package structure and panel resources
+        run: python tests/test_package.py
+
+      - name: Decorator registration
+        run: python tests/test_registration.py
+
+      - name: Panel discovery
+        run: python tests/test_page_discovery.py
+
+      # 集成级：用真 AstrBot API + 假 Context 跑全链路
+      - name: Dashboard API
+        run: python tests/test_dashboard.py
+
+      - name: End-to-end integration
+        run: python tests/test_integration.py
+
+      # 部署测试默认在临时沙箱里跑，不动任何真实安装
+      - name: Deploy to sandbox
+        run: python tests/test_deploy.py
+
+  # ---------------------------------------------------------------- 代码风格
+  # 非阻塞：风格问题不该让整个 CI 变红，但会在日志里给出提示。
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check --select E,F,W,I --ignore E501 .
+
+  # ---------------------------------------------------------------- 元数据校验
+  # 挡住「name 和仓库名不一致」「schema 类型写错」这类致命问题——
+  # 这些错会导致 AstrBot 装不上，必须在合并前发现。
   metadata-check:
+    name: metadata-check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,9 +123,18 @@ jobs:
           import json, pathlib, sys, yaml
 
           root = pathlib.Path(".")
-          meta = yaml.safe_load((root / "metadata.yaml").read_text(encoding="utf-8"))
-
           errors = []
+
+          meta_path = root / "metadata.yaml"
+          if not meta_path.is_file():
+              print("找不到 metadata.yaml")
+              sys.exit(1)
+
+          meta = yaml.safe_load(meta_path.read_text(encoding="utf-8"))
+          if not isinstance(meta, dict):
+              print("metadata.yaml 不是合法的 YAML 映射")
+              sys.exit(1)
+
           for field in ("name", "desc", "version", "author"):
               if not meta.get(field):
                   errors.append(f"metadata.yaml 缺少必填字段：{field}")
@@ -97,27 +142,51 @@ jobs:
           name = str(meta.get("name") or "")
           if not name.isidentifier():
               errors.append(f"name {name!r} 必须是合法 Python 标识符（AstrBot 用它当模块名）")
-          if name != root.resolve().name:
+
+          # 从 GitHub 安装时，AstrBot 会剥掉 <repo>-<branch>/ 这层，
+          # 再用 name 重命名目录。两者不一致会导致装出来的目录名不对。
+          repo_name = root.resolve().name
+          if name and name != repo_name:
               errors.append(
-                  f"name {name!r} 与仓库目录名 {root.resolve().name!r} 不一致，"
+                  f"name {name!r} 与仓库目录名 {repo_name!r} 不一致，"
                   "从 GitHub 安装时会出问题"
               )
-          if not (root / "_conf_schema.json").is_file():
-              errors.append("缺少 _conf_schema.json")
 
-          schema = json.loads((root / "_conf_schema.json").read_text(encoding="utf-8"))
-          allowed = {"string","text","int","float","bool","object","list","dict","template_list","file"}
-          for key, value in schema.items():
-              if not isinstance(value, dict):
-                  errors.append(f"schema[{key}] 不是对象")
-                  continue
-              if value.get("type") not in allowed:
-                  errors.append(f"schema[{key}] 类型非法：{value.get('type')}")
+          schema_path = root / "_conf_schema.json"
+          if not schema_path.is_file():
+              errors.append("缺少 _conf_schema.json")
+          else:
+              try:
+                  schema = json.loads(schema_path.read_text(encoding="utf-8"))
+              except json.JSONDecodeError as exc:
+                  errors.append(f"_conf_schema.json 不是合法 JSON：{exc}")
+                  schema = {}
+              allowed = {
+                  "string", "text", "int", "float", "bool",
+                  "object", "list", "dict", "template_list", "file",
+              }
+              for key, value in (schema or {}).items():
+                  if not isinstance(value, dict):
+                      errors.append(f"schema[{key}] 不是对象")
+                      continue
+                  if "type" not in value:
+                      errors.append(f"schema[{key}] 缺少 type")
+                      continue
+                  if value["type"] not in allowed:
+                      errors.append(f"schema[{key}] 类型非法：{value['type']}")
+
+          # 关键：面板入口必须在，否则 WebUI 里根本看不到面板
+          entry = root / "pages" / "scheduler" / "index.html"
+          if not entry.is_file():
+              alt = root / "views" / "scheduler" / "index.html"
+              if not alt.is_file():
+                  errors.append("缺少面板入口 pages/scheduler/index.html（或 views/）")
 
           if errors:
               print("校验失败：")
               for e in errors:
                   print(" -", e)
               sys.exit(1)
-          print(f"metadata 校验通过：{name} v{meta['version']}")
+
+          print(f"metadata 校验通过：{name} v{meta['version']} by {meta['author']}")
           PY

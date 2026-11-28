@@ -34,7 +34,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from _plugin_path import isolate_astrbot_root  # noqa: E402
+from _plugin_path import isolate_astrbot_root, require_astrbot_app  # noqa: E402
 
 isolate_astrbot_root()  # 别让 AstrBot 往仓库里写 data/
 from _plugin_path import PLUGIN_DIR as PKG  # noqa: E402
@@ -50,7 +50,11 @@ if "--root" in sys.argv:
     if idx + 1 < len(sys.argv):
         EXPLICIT_ROOT = sys.argv[idx + 1]
 
-ASTRBOT_APP = Path(args[0]) if args else Path(r"E:\AstrBot\backend\app")
+ASTRBOT_APP = (
+    Path(args[0]).resolve()
+    if args and Path(args[0]).is_dir()
+    else require_astrbot_app()
+)
 
 FAILS: list[str] = []
 

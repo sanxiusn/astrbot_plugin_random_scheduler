@@ -16,7 +16,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,15 +25,13 @@ sys.path.insert(0, str(HERE))
 from _plugin_path import isolate_astrbot_root  # noqa: E402
 
 isolate_astrbot_root()  # 别让 AstrBot 往仓库里写 data/
-from _plugin_path import PLUGIN_DIR  # noqa: E402
+from _plugin_path import PLUGIN_DIR, require_astrbot_app  # noqa: E402
 
-ASTRBOT_APP = Path(
-    os.environ.get("ASTRBOT_APP")
-    or (sys.argv[1] if len(sys.argv) > 1 and Path(sys.argv[1]).is_dir() else r"E:\AstrBot\backend\app")
+ASTRBOT_APP = (
+    Path(sys.argv[1]).resolve()
+    if len(sys.argv) > 1 and Path(sys.argv[1]).is_dir()
+    else require_astrbot_app()
 )
-if not (ASTRBOT_APP / "astrbot").is_dir():
-    print(f"[skip] 没找到 AstrBot 源码目录：{ASTRBOT_APP}")
-    sys.exit(2)
 sys.path.insert(0, str(ASTRBOT_APP))
 
 FAILS: list[str] = []
