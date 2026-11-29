@@ -213,41 +213,6 @@ WebUI 里配的是**静态任务**，聊天里 `/rt add` 建的是**动态任务
 
 ---
 
-## 实现说明
-
-**面板为什么用 `pages/` 而不是 `views/`？**
-AstrBot 4.27.x 及之前只认 `pages/`；更新的版本引入 `views/` 并**兼容 `pages/`**。所以 `pages/` 是唯一两边都能用的选择。
-
-**面板的 bridge 全局名有两个**
-新版文档叫 `window.AstrBotPluginView`，4.27.x 实际是 `window.AstrBotPluginPage`。前端做了兼容：
-
-```js
-const bridge = window.AstrBotPluginView || window.AstrBotPluginPage;
-```
-
-**面板接口只用 GET / POST**
-bridge 只提供 `apiGet` / `apiPost`，没有 PUT / DELETE。所以「改」「删」都走 `POST task/action` + `action` 字段；任务 ID 一律放在 query 或 body 里，不放路径片段（ID 可能含中文，放路径有编码风险）。
-
-**改任务后为什么要清缓存**
-任务的「当日掷点」是按参数算出来的。参数一变，旧缓存就失效了，所以保存后会清掉 `day_slots` 并强制重排。
-
-**为什么自己写调度循环，不用 APScheduler？**
-APScheduler 的 trigger 是确定性时间点；随机取点意味着每次执行完都要重新计算下一个 trigger。与其每轮 add/remove job，不如一个协程轮询「最近触发点」—— 每轮只做一次内存计算，算完 `asyncio.wait_for` 睡到那个时刻或等待被唤醒（增删任务时 `kick()`），开销几乎为零。
-
-**为什么落盘存原始输入而不是归一化结果？**
-归一化后的结构里有 `datetime.time` 对象和 `set`，不能 JSON 序列化；而且存原始输入意味着你改了默认配置（比如默认间隔），已有任务能立刻跟着变，不需要迁移。
-
-**为什么手动执行不消耗次数上限？**
-`max_runs` 是给「自动调度」设的配额。`/rt run` 和面板的「立刻执行」都是调试行为，不应该把配额吃掉。所以 `run_count` 只在调度触发时 +1，手动执行记在 `manual_count`。
-
-**为什么用合成事件而不是直接调模型？**
-只有走 `AstrMessageEvent` 这条路，主智能体的人格、技能、工具、对话记忆才全都生效，`send_message_to_user` 这类工具也才能正常工作。
-
-**并发安全**
-到点的任务会先把 `next_run_at` 清空再执行，多轮调度不会重入；每个任务最多一个在飞的执行，执行完立刻重排。面板的「立刻执行」也做单飞去重，连点只会跑一次。
-
----
-
 ## 项目结构
 
 ```
@@ -274,34 +239,6 @@ astrbot_plugin_random_scheduler/
     ├── test_integration.py     全链路：指令 → 调度 → 模型 → 推送
     └── test_deploy.py          真实部署到 AstrBot 插件目录
 ```
-
----
-
-## 开发与测试
-
-```bash
-pip install -r requirements-dev.txt
-
-# 0) 提交前安全检查（确认没有 data/ 和密钥会被推上去）
-python tests/check_before_commit.py
-
-# 1) 纯算法，不需要 AstrBot
-python tests/selftest.py
-
-# 2~7) 需要 AstrBot 源码目录
-python tests/test_package.py        "path/to/AstrBot/backend/app"
-python tests/test_registration.py   "path/to/AstrBot/backend/app"
-python tests/test_page_discovery.py "path/to/AstrBot/backend/app"
-python tests/test_dashboard.py      "path/to/AstrBot/backend/app"
-python tests/test_integration.py    "path/to/AstrBot/backend/app"
-
-# 8) 真部署（装进插件目录，跑完自动卸载）
-python tests/test_deploy.py "~/.astrbot" "path/to/AstrBot/backend/app"
-```
-
-没装 AstrBot 时，后七个脚本会打印 `[skip]` 并以退出码 2 退出，不会报错。CI 里也是这样处理的。
-
-在 AstrBot **4.27.5** 上全部通过，覆盖 200+ 条断言。
 
 ---
 
